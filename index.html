@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp AI Router · Message Notification</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root {
+            --wa: #25D366;
+            --wa-dark: #128C7E;
+            --bg: #f0f4f8;
+            --surface: #ffffff;
+            --surface-2: #f7fafc;
+            --text: #0c1e30;
+            --text-2: #3d5a73;
+            --text-3: #7a93a8;
+            --border: #d8e2ec;
+            --border-soft: #e8eef4;
+            --notify: #047857;
+            --notify-bg: #d1fae5;
+            --notify-soft: #ecfdf5;
+            --digest: #a16207;
+            --digest-bg: #fef3c7;
+            --digest-soft: #fffbeb;
+            --mute: #b91c1c;
+            --mute-bg: #fee2e2;
+            --mute-soft: #fef2f2;
+            --shadow-sm: 0 1px 3px rgba(12,30,48,0.04);
+            --shadow: 0 4px 16px -4px rgba(12,30,48,0.08);
+            --shadow-lg: 0 20px 48px -12px rgba(12,30,48,0.14);
+            --radius: 20px;
+            --radius-lg: 28px;
+            --radius-full: 999px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--bg);
+            background-image:
+                radial-gradient(ellipse 80% 50% at 20% -10%, rgba(37,211,102,0.08), transparent),
+                radial-gradient(ellipse 60% 40% at 90% 10%, rgba(59,130,246,0.06), transparent);
+            min-height: 100vh;
+            color: var(--text);
+            -webkit-font-smoothing: antialiased;
+        }
+        .app {
+            max-width: 1440px;
+            margin: 0 auto;
+            padding: 20px 24px 32px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            animation: fadeUp 0.55s cubic-bezier(0.16,1,0.3,1) both;
+        }
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: none; }
+        }
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            background: var(--surface);
+            border: 1px solid var(--border-soft);
+            border-radius: var(--radius-lg);
+            padding: 14px 20px;
+            box-shadow: var(--shadow-sm);
+        }
+        .brand { display: flex; align-items: center; gap: 12px; }
+        .brand-icon {
+            width: 44px; height: 44px;
+            border-radius: 14px;
+            background: linear-gradient(145deg, #25D366, #128C7E);
+            display: flex; align-items: center; justify-content: center;
+            color: white; font-size: 1.35rem;
+            box-shadow: 0 6px 16px -4px rgba(37,211,102,0.45);
+            animation: iconPulse 3s ease-in-out infinite;
+        }
+        @keyframes iconPulse {
+            0%, 100% { box-shadow: 0 6px 16px -4px rgba(37,211,102,0.4); }
+            50% { box-shadow: 0 8px 24px -2px rgba(37,211,102,0.55); }
+        }
+        .brand-text h1 {
+            font-size: 1.2rem; font-weight: 800;
+            letter-spacing: -0.03em; color: var(--text); line-height: 1.2;
+        }
+        .brand-text p {
+            font-size: 0.72rem; color: var(--text-3); font-weight: 500; margin-top: 1px;
+        }
+        .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .stats {
+            display: flex; gap: 6px;
+            background: var(--surface-2);
+            border: 1px solid var(--border-soft);
+            border-radius: var(--radius-full); padding: 4px;
+        }
+        .stat {
+            display: flex; align-items: center; gap: 6px;
+            padding: 6px 12px; border-radius: var(--radius-full);
+            font-size: 0.78rem; font-weight: 600; color: var(--text-2);
+        }
+        .stat .num {
+            font-weight: 800; font-variant-numeric: tabular-nums;
+            min-width: 1.1em; text-align: center;
+        }
+        .stat .num.pop { animation: pop 0.4s cubic-bezier(0.34,1.56,0.64,1); }
+        @keyframes pop {
+            0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); }
+        }
+        .stat.notify .dot { background: var(--notify); }
+        .stat.digest .dot { background: #eab308; }
+        .stat.mute .dot { background: var(--mute); }
+        .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+        .upload-chip {
+            display: flex; align-items: center; gap: 8px;
+            background: var(--surface-2);
+            border: 1px dashed var(--border);
+            border-radius: var(--radius-full);
+            padding: 6px 14px 6px 12px;
+            font-size: 0.78rem; font-weight: 500; color: var(--text-2);
+            cursor: pointer; transition: all 0.2s;
+        }
+        .upload-chip:hover { border-color: var(--wa); background: var(--notify-soft); color: var(--notify); }
+        .upload-chip input { display: none; }
+        .upload-chip i { color: var(--wa-dark); font-size: 0.85rem; }
+        .upload-status {
+            font-size: 0.7rem; background: var(--notify-bg); color: var(--notify);
+            padding: 2px 9px; border-radius: var(--radius-full); font-weight: 600;
+        }
+        .main {
+            display: grid; grid-template-columns: 1fr 1.05fr; gap: 20px; flex: 1; min-height: 0;
+        }
+        @media (max-width: 960px) { .main { grid-template-columns: 1fr; } }
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--border-soft);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-sm);
+            display: flex; flex-direction: column; overflow: hidden;
+            animation: fadeUp 0.55s 0.1s cubic-bezier(0.16,1,0.3,1) both;
+        }
+        .panel-detail { animation-delay: 0.18s; }
+        .panel-head {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 16px 18px 14px; border-bottom: 1px solid var(--border-soft); gap: 10px;
+        }
+        .panel-head h2 {
+            font-size: 0.95rem; font-weight: 700; color: var(--text);
+            display: flex; align-items: center; gap: 8px;
+        }
+        .panel-head h2 i { color: var(--wa); font-size: 0.9rem; }
+        .panel-badge {
+            font-size: 0.68rem; font-weight: 600; color: var(--text-3);
+            background: var(--surface-2); border: 1px solid var(--border-soft);
+            padding: 3px 10px; border-radius: var(--radius-full);
+        }
+        .search-wrap { padding: 0 14px 12px; }
+        .search {
+            display: flex; align-items: center; gap: 8px;
+            background: var(--surface-2); border: 1px solid var(--border-soft);
+            border-radius: var(--radius-full); padding: 8px 14px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        .search:focus-within {
+            border-color: var(--wa); box-shadow: 0 0 0 3px rgba(37,211,102,0.12);
+        }
+        .search i { color: var(--text-3); font-size: 0.8rem; }
+        .search input {
+            border: none; background: transparent; outline: none; flex: 1;
+            font-size: 0.82rem; color: var(--text); font-family: inherit;
+        }
+        .search input::placeholder { color: var(--text-3); }
+        .filter-tabs { display: flex; gap: 4px; padding: 0 14px 10px; }
+        .ftab {
+            font-size: 0.72rem; font-weight: 600; padding: 5px 12px;
+            border-radius: var(--radius-full); border: 1px solid var(--border-soft);
+            background: transparent; color: var(--text-3); cursor: pointer;
+            font-family: inherit; transition: all 0.2s;
+        }
+        .ftab:hover { border-color: var(--border); color: var(--text-2); }
+        .ftab.active { background: var(--text); color: white; border-color: var(--text); }
+        .ftab.active.notify-tab { background: var(--notify); border-color: var(--notify); }
+        .ftab.active.digest-tab { background: var(--digest); border-color: var(--digest); }
+        .ftab.active.mute-tab { background: var(--mute); border-color: var(--mute); }
+        .msg-list {
+            flex: 1; overflow-y: auto; padding: 0 12px 16px;
+            display: flex; flex-direction: column; gap: 8px;
+            max-height: calc(100vh - 280px);
+        }
+        .msg-list::-webkit-scrollbar { width: 5px; }
+        .msg-list::-webkit-scrollbar-track { background: transparent; }
+        .msg-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 10px; }
+        .msg-card {
+            background: var(--surface-2); border: 1.5px solid transparent;
+            border-radius: 16px; padding: 12px 14px; cursor: pointer;
+            transition: all 0.22s cubic-bezier(0.22,1,0.36,1);
+            opacity: 0; transform: translateY(8px);
+            animation: cardIn 0.4s cubic-bezier(0.22,1,0.36,1) forwards;
+        }
+        @keyframes cardIn { to { opacity: 1; transform: none; } }
+        .msg-card:hover {
+            background: white; border-color: var(--border);
+            box-shadow: var(--shadow); transform: translateY(-1px);
+        }
+        .msg-card.active {
+            background: white; border-color: var(--wa);
+            box-shadow: 0 0 0 3px rgba(37,211,102,0.12), var(--shadow);
+        }
+        .msg-top { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+        .avatar {
+            width: 36px; height: 36px; border-radius: 12px;
+            background: linear-gradient(145deg, #93c5fd, #60a5fa);
+            color: #1e3a5f; font-weight: 700; font-size: 0.85rem;
+            display: flex; align-items: center; justify-content: center;
+            flex-shrink: 0; transition: transform 0.25s;
+        }
+        .msg-card:hover .avatar { transform: scale(1.06); }
+        .msg-card.active .avatar {
+            background: linear-gradient(145deg, #6ee7b7, #34d399); color: #064e3b;
+        }
+        .sender-block { flex: 1; min-width: 0; }
+        .sender-name {
+            font-weight: 600; font-size: 0.88rem; color: var(--text);
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .group-tag { font-size: 0.65rem; color: var(--text-3); font-weight: 500; margin-top: 1px; }
+        .chip {
+            font-size: 0.65rem; font-weight: 700; letter-spacing: 0.03em;
+            text-transform: uppercase; padding: 3px 9px;
+            border-radius: var(--radius-full); flex-shrink: 0;
+        }
+        .chip.notify { background: var(--notify-bg); color: var(--notify); }
+        .chip.digest { background: var(--digest-bg); color: var(--digest); }
+        .chip.mute { background: var(--mute-bg); color: var(--mute); }
+        .chip.flash { animation: chipFlash 0.45s ease; }
+        @keyframes chipFlash { 0%,100% { transform: scale(1); } 40% { transform: scale(1.15); } }
+        .msg-body {
+            font-size: 0.82rem; color: var(--text-2); line-height: 1.4;
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+        }
+        .msg-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+        .pill {
+            font-size: 0.65rem; font-weight: 500; color: var(--text-3);
+            background: white; border: 1px solid var(--border-soft);
+            padding: 2px 8px; border-radius: var(--radius-full);
+            display: inline-flex; align-items: center; gap: 4px;
+        }
+        .pill i { font-size: 0.6rem; }
+        .pill.mention { color: var(--notify); border-color: #a7f3d0; background: var(--notify-soft); }
+        .pill.promo { color: #b45309; border-color: #fde68a; background: var(--digest-soft); }
+        .empty-state {
+            text-align: center; padding: 48px 20px; color: var(--text-3); font-size: 0.88rem;
+        }
+        .empty-state i { font-size: 2rem; margin-bottom: 10px; opacity: 0.4; display: block; }
+        .detail-body {
+            flex: 1; padding: 18px 20px; overflow-y: auto;
+            display: flex; flex-direction: column; gap: 16px;
+        }
+        .decision-banner {
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            padding: 16px; border-radius: 16px; font-weight: 800;
+            font-size: 1.15rem; letter-spacing: 0.04em; text-transform: uppercase;
+            transition: all 0.4s cubic-bezier(0.34,1.56,0.64,1);
+        }
+        .decision-banner.notify { background: var(--notify-soft); color: var(--notify); border: 1.5px solid #a7f3d0; }
+        .decision-banner.digest { background: var(--digest-soft); color: var(--digest); border: 1.5px solid #fde68a; }
+        .decision-banner.mute { background: var(--mute-soft); color: var(--mute); border: 1.5px solid #fecaca; }
+        .decision-banner.pulse { animation: bannerPulse 0.5s cubic-bezier(0.34,1.56,0.64,1); }
+        @keyframes bannerPulse {
+            0% { transform: scale(0.94); opacity: 0.7; }
+            60% { transform: scale(1.03); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .detail-grid {
+            display: flex; flex-direction: column; gap: 0;
+            background: var(--surface-2); border-radius: 16px;
+            border: 1px solid var(--border-soft); overflow: hidden;
+        }
+        .d-row {
+            display: flex; justify-content: space-between; align-items: flex-start;
+            gap: 12px; padding: 11px 16px; border-bottom: 1px solid var(--border-soft);
+            font-size: 0.84rem; opacity: 0; transform: translateY(4px);
+            animation: rowIn 0.35s ease forwards;
+        }
+        .d-row:last-child { border-bottom: none; }
+        .d-row:nth-child(1) { animation-delay: 0.04s; }
+        .d-row:nth-child(2) { animation-delay: 0.08s; }
+        .d-row:nth-child(3) { animation-delay: 0.12s; }
+        .d-row:nth-child(4) { animation-delay: 0.16s; }
+        .d-row:nth-child(5) { animation-delay: 0.20s; }
+        .d-row:nth-child(6) { animation-delay: 0.24s; }
+        .d-row:nth-child(7) { animation-delay: 0.28s; }
+        .d-row:nth-child(8) { animation-delay: 0.32s; }
+        @keyframes rowIn { to { opacity: 1; transform: none; } }
+        .d-label {
+            color: var(--text-3); font-weight: 500;
+            display: flex; align-items: center; gap: 7px;
+            flex-shrink: 0; white-space: nowrap;
+        }
+        .d-label i { width: 14px; text-align: center; font-size: 0.75rem; }
+        .d-value {
+            font-weight: 550; color: var(--text); text-align: right;
+            word-break: break-word; max-width: 62%;
+        }
+        .d-value .tag {
+            display: inline-block; font-size: 0.68rem; font-weight: 600;
+            background: white; border: 1px solid var(--border);
+            padding: 1px 8px; border-radius: var(--radius-full);
+            margin-left: 4px; color: var(--text-2);
+        }
+        .risk {
+            font-size: 0.72rem; font-weight: 700; padding: 2px 10px; border-radius: var(--radius-full);
+        }
+        .risk.low { background: var(--notify-bg); color: var(--notify); }
+        .risk.medium { background: var(--digest-bg); color: var(--digest); }
+        .risk.high { background: var(--mute-bg); color: var(--mute); }
+        .actions {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 20px 8px;
+        }
+        @media (min-width: 500px) { .actions { grid-template-columns: repeat(4, 1fr); } }
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+            padding: 10px 12px; border-radius: 12px; font-size: 0.8rem; font-weight: 600;
+            font-family: inherit; border: 1.5px solid transparent; cursor: pointer;
+            transition: all 0.2s cubic-bezier(0.22,1,0.36,1); white-space: nowrap;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn-primary { background: var(--text); color: white; border-color: var(--text); }
+        .btn-primary:hover { background: #1a3a55; box-shadow: 0 4px 12px -2px rgba(12,30,48,0.3); transform: translateY(-1px); }
+        .btn-secondary { background: var(--surface-2); color: var(--text-2); border-color: var(--border); }
+        .btn-secondary:hover { background: white; border-color: var(--text-3); transform: translateY(-1px); }
+        .btn-ghost { background: var(--notify-soft); color: var(--notify); border-color: #a7f3d0; }
+        .btn-ghost:hover { background: var(--notify-bg); transform: translateY(-1px); }
+        .btn-export {
+            background: linear-gradient(135deg, #0c1e30, #1a3a55); color: white; border-color: transparent;
+        }
+        .btn-export i { color: #6ee7b7; }
+        .btn-export:hover { box-shadow: 0 6px 16px -4px rgba(12,30,48,0.35); transform: translateY(-1px); }
+        .btn-export.exporting { pointer-events: none; opacity: 0.85; }
+        .btn-export.success {
+            background: linear-gradient(135deg, #047857, #059669) !important;
+            animation: bannerPulse 0.5s ease;
+        }
+        .explain {
+            margin: 0 20px 16px; background: #eff6ff; border: 1px solid #bfdbfe;
+            border-left: 4px solid #3b82f6; border-radius: 12px; padding: 12px 16px;
+            font-size: 0.82rem; color: #1e3a5f; line-height: 1.45;
+            display: none; opacity: 0; transform: translateY(6px);
+            transition: opacity 0.3s, transform 0.3s;
+        }
+        .explain.show { display: block; opacity: 1; transform: none; }
+        .explain i { color: #2563eb; margin-right: 6px; }
+        .footer-hint {
+            text-align: center; font-size: 0.68rem; color: var(--text-3);
+            padding: 0 20px 16px; display: flex; align-items: center;
+            justify-content: center; gap: 10px; flex-wrap: wrap;
+        }
+        .footer-hint span { display: inline-flex; align-items: center; gap: 3px; }
+        .toast {
+            position: fixed; bottom: 28px; left: 50%;
+            transform: translateX(-50%) translateY(80px);
+            background: var(--text); color: white; padding: 12px 24px;
+            border-radius: var(--radius-full); font-size: 0.85rem; font-weight: 600;
+            box-shadow: var(--shadow-lg); z-index: 9999; opacity: 0;
+            transition: all 0.4s cubic-bezier(0.22,1,0.36,1);
+            display: flex; align-items: center; gap: 8px; pointer-events: none;
+        }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+        .toast i { color: var(--wa); }
+        .export-overlay {
+            position: fixed; inset: 0; background: rgba(12,30,48,0.4);
+            backdrop-filter: blur(8px); z-index: 10000;
+            display: flex; align-items: center; justify-content: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        .export-overlay.show { opacity: 1; pointer-events: auto; }
+        .export-modal {
+            background: white; border-radius: 24px; padding: 36px 44px;
+            text-align: center; box-shadow: var(--shadow-lg);
+            transform: scale(0.9) translateY(16px); opacity: 0;
+            transition: all 0.4s cubic-bezier(0.22,1,0.36,1);
+            min-width: 300px; max-width: 90vw;
+        }
+        .export-overlay.show .export-modal { transform: scale(1) translateY(0); opacity: 1; }
+        .export-icon {
+            width: 68px; height: 68px; border-radius: 50%;
+            background: var(--notify-soft);
+            display: flex; align-items: center; justify-content: center;
+            margin: 0 auto 16px; font-size: 1.6rem; color: var(--notify);
+            transition: all 0.4s;
+        }
+        .export-icon.spinning i { animation: spin 0.75s linear infinite; }
+        .export-icon.done {
+            background: linear-gradient(145deg, #047857, #059669); color: white;
+            animation: bannerPulse 0.5s ease;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .export-modal h3 { font-size: 1.1rem; font-weight: 750; color: var(--text); margin-bottom: 4px; }
+        .export-modal p { font-size: 0.82rem; color: var(--text-3); margin-bottom: 16px; }
+        .bar-track { height: 5px; background: var(--border-soft); border-radius: 10px; overflow: hidden; margin-bottom: 10px; }
+        .bar-fill {
+            height: 100%; width: 0%;
+            background: linear-gradient(90deg, var(--wa), #059669);
+            border-radius: 10px; transition: width 0.8s cubic-bezier(0.22,1,0.36,1);
+        }
+        .export-fname {
+            font-size: 0.7rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            color: var(--text-2); background: var(--surface-2); padding: 4px 12px;
+            border-radius: var(--radius-full); display: inline-block;
+            opacity: 0; transform: translateY(4px); transition: all 0.3s; margin-top: 6px;
+        }
+        .export-fname.show { opacity: 1; transform: none; }
+        .confetti {
+            position: fixed; width: 7px; height: 7px; border-radius: 2px;
+            z-index: 10001; pointer-events: none;
+            animation: confettiFall 1.15s ease-out forwards;
+        }
+        @keyframes confettiFall {
+            0% { transform: translateY(0) rotate(0); opacity: 1; }
+            100% { transform: translateY(110px) rotate(680deg); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <header class="header">
+        <div class="brand">
+            <div class="brand-icon"><i class="fab fa-whatsapp"></i></div>
+            <div class="brand-text">
+                <h1>AI Message Router</h1>
+                <p>notify · digest · mute — personalized</p>
+            </div>
+        </div>
+        <div class="header-actions">
+            <div class="stats" id="statsDisplay">
+                <div class="stat notify"><span class="dot"></span><span class="num" id="statNotify">0</span> notify</div>
+                <div class="stat digest"><span class="dot"></span><span class="num" id="statDigest">0</span> digest</div>
+                <div class="stat mute"><span class="dot"></span><span class="num" id="statMute">0</span> mute</div>
+            </div>
+            <label class="upload-chip" for="csvFile">
+                <i class="fas fa-file-csv"></i>
+                <span>CSV rules</span>
+                <span class="upload-status" id="csvStatus">default</span>
+                <input type="file" id="csvFile" accept=".csv">
+            </label>
+        </div>
+    </header>
+
+    <div class="main">
+        <section class="panel">
+            <div class="panel-head">
+                <h2><i class="fas fa-inbox"></i> Inbox <span style="color:var(--text-3);font-weight:500" id="msgCount">0</span></h2>
+                <span class="panel-badge"><i class="fas fa-robot" style="margin-right:4px"></i> AI routed</span>
+            </div>
+            <div class="search-wrap">
+                <div class="search">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="searchInput" placeholder="Search sender, group, text…" autocomplete="off">
+                </div>
+            </div>
+            <div class="filter-tabs" id="filterTabs">
+                <button class="ftab active" data-filter="all">All</button>
+                <button class="ftab notify-tab" data-filter="notify">Notify</button>
+                <button class="ftab digest-tab" data-filter="digest">Digest</button>
+                <button class="ftab mute-tab" data-filter="mute">Mute</button>
+            </div>
+            <div class="msg-list" id="messageList"></div>
+        </section>
+
+        <section class="panel panel-detail">
+            <div class="panel-head">
+                <h2><i class="fas fa-microchip"></i> Decision engine</h2>
+                <span class="panel-badge">personalized</span>
+            </div>
+            <div class="detail-body">
+                <div class="decision-banner" id="decisionBig">—</div>
+                <div class="detail-grid" id="detailContent"></div>
+            </div>
+            <div class="actions">
+                <button class="btn btn-primary" id="rerouteBtn"><i class="fas fa-sync-alt" id="rerouteIcon"></i> Reroute</button>
+                <button class="btn btn-secondary" id="resetBtn"><i class="fas fa-undo-alt"></i> Reset</button>
+                <button class="btn btn-ghost" id="explainBtn"><i class="fas fa-lightbulb"></i> Explain</button>
+                <button class="btn btn-export" id="exportBtn"><i class="fas fa-download"></i> Export CSV</button>
+            </div>
+            <div class="explain" id="explainBox">
+                <i class="fas fa-info-circle"></i><span id="explainText"></span>
+            </div>
+            <div class="footer-hint">
+                <span><i class="fas fa-image"></i> image</span>
+                <span><i class="fas fa-microphone"></i> voice</span>
+                <span><i class="fas fa-at"></i> mention</span>
+                <span><i class="fas fa-shield-alt"></i> scam</span>
+                <span><i class="fas fa-sliders-h"></i> CSV rules</span>
+            </div>
+        </section>
+    </div>
+</div>
+
+<div class="toast" id="toast"><i class="fas fa-check-circle"></i> <span id="toastText">Done</span></div>
+
+<div class="export-overlay" id="exportOverlay">
+    <div class="export-modal">
+        <div class="export-icon" id="exportIconWrap"><i class="fas fa-file-csv" id="exportIcon"></i></div>
+        <h3 id="exportTitle">Preparing CSV…</h3>
+        <p id="exportSubtitle">Building routing decisions</p>
+        <div class="bar-track"><div class="bar-fill" id="exportBar"></div></div>
+        <div class="export-fname" id="exportFilename"></div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const baseMessages = [
+        { id: 1, sender: "Priya Sharma", group: "Society welfare", text: "Parking permit renewal – submit by tomorrow", media: { type: "image", desc: "poster (screenshot)" }, voice: false, isMention: true, senderTrust: 0.95, groupRole: "admin", scamScore: 0.02, userEngagement: 0.8, business: false },
+        { id: 2, sender: "Rahul Mehta", group: "Family group", text: "Dinner at 8 pm? Let's meet at Mom's", media: null, voice: false, isMention: false, senderTrust: 0.98, groupRole: "member", scamScore: 0.01, userEngagement: 0.9, business: false },
+        { id: 3, sender: "Aditya (co-worker)", group: "Design team", text: "Figma file updated with new components", media: { type: "image", desc: "screenshot UI" }, voice: false, isMention: true, senderTrust: 0.85, groupRole: "member", scamScore: 0.03, userEngagement: 0.7, business: false },
+        { id: 4, sender: "MegaMart Offers", group: "Business promos", text: "FLAT 50% off on electronics – today only!", media: { type: "image", desc: "poster (sale)" }, voice: false, isMention: false, senderTrust: 0.3, groupRole: "new", scamScore: 0.25, userEngagement: 0.1, business: true },
+        { id: 5, sender: "Unknown +91 98765", group: "Spam group", text: "You won $5M! Click here to claim", media: null, voice: false, isMention: false, senderTrust: 0.05, groupRole: "new", scamScore: 0.95, userEngagement: 0.0, business: false },
+        { id: 6, sender: "Neha (school)", group: "Parent teacher", text: "School annual day – volunteer slots open", media: { type: "voice", desc: "voice note (1:20)" }, voice: true, isMention: false, senderTrust: 0.88, groupRole: "admin", scamScore: 0.02, userEngagement: 0.6, business: false }
+    ];
+
+    let messages = JSON.parse(JSON.stringify(baseMessages));
+    let csvRules = [];
+    let currentId = 1;
+    let activeFilter = "all";
+    let searchQuery = "";
+
+    const IMPORTANT = ["permit","renewal","payment","deadline","urgent","volunteer","annual","emergency","reminder","invoice","due","asap","important"];
+
+    function routeMessage(msg) {
+        for (const rule of csvRules) {
+            const sOk = !rule.sender || msg.sender.toLowerCase().includes(rule.sender.toLowerCase());
+            const gOk = !rule.group || msg.group.toLowerCase().includes(rule.group.toLowerCase());
+            if (sOk && gOk && ["notify","digest","mute"].includes(rule.action)) {
+                return { decision: rule.action, reason: `CSV override (${[rule.sender && 'sender="'+rule.sender+'"', rule.group && 'group="'+rule.group+'"'].filter(Boolean).join(" + ")})` };
+            }
+        }
+        if (msg.scamScore > 0.7 || (msg.scamScore > 0.5 && msg.senderTrust < 0.2))
+            return { decision: "mute", reason: `high scam risk (${Math.round(msg.scamScore*100)}%) or low-trust + elevated scam` };
+        if (msg.isMention) return { decision: "notify", reason: "direct @mention" };
+        if (msg.business) return { decision: msg.userEngagement > 0.2 ? "digest" : "mute", reason: msg.userEngagement > 0.2 ? "business promo with moderate engagement" : "low-engagement business promo" };
+        const hasImp = IMPORTANT.some(w => msg.text.toLowerCase().includes(w));
+        if (msg.groupRole === "admin" && msg.senderTrust > 0.7 && hasImp)
+            return { decision: "notify", reason: "trusted admin + important keyword" };
+        if (msg.group.toLowerCase().includes("family") && msg.senderTrust > 0.9) {
+            const casual = msg.text.length < 35 && !hasImp;
+            return { decision: casual ? "digest" : "notify", reason: casual ? "high-trust family casual message" : "high-trust family message with substance" };
+        }
+        if (msg.media && msg.media.type === "image")
+            return { decision: msg.senderTrust > 0.6 ? "digest" : "mute", reason: msg.senderTrust > 0.6 ? "image from trusted sender" : "image from low-trust sender" };
+        if (msg.voice || (msg.media && msg.media.type === "voice"))
+            return { decision: msg.senderTrust > 0.6 ? "digest" : "mute", reason: msg.senderTrust > 0.6 ? "voice note from trusted sender" : "voice note from low-trust sender" };
+        if (msg.userEngagement > 0.6 && msg.senderTrust > 0.5) return { decision: "notify", reason: "high engagement + sufficient trust" };
+        if (msg.userEngagement > 0.2) return { decision: "digest", reason: "moderate engagement" };
+        return { decision: "mute", reason: "default low-value / low-engagement" };
+    }
+
+    function applyRouting() {
+        messages.forEach(m => { const r = routeMessage(m); m.decision = r.decision; m.reason = r.reason; });
+    }
+
+    function showToast(text, icon) {
+        icon = icon || "fa-check-circle";
+        const t = document.getElementById("toast");
+        document.getElementById("toastText").textContent = text;
+        t.querySelector("i").className = "fas " + icon;
+        t.classList.add("show");
+        setTimeout(function() { t.classList.remove("show"); }, 2500);
+    }
+
+    function updateStats() {
+        const c = { notify: 0, digest: 0, mute: 0 };
+        messages.forEach(function(m) { c[m.decision]++; });
+        ["Notify","Digest","Mute"].forEach(function(k) {
+            const el = document.getElementById("stat" + k);
+            const v = c[k.toLowerCase()];
+            if (el.textContent != v) { el.classList.remove("pop"); void el.offsetWidth; el.classList.add("pop"); }
+            el.textContent = v;
+        });
+        document.getElementById("msgCount").textContent = messages.length;
+    }
+
+    function filteredMessages() {
+        return messages.filter(function(m) {
+            if (activeFilter !== "all" && m.decision !== activeFilter) return false;
+            if (!searchQuery) return true;
+            const q = searchQuery.toLowerCase();
+            return m.sender.toLowerCase().includes(q) || m.group.toLowerCase().includes(q) || m.text.toLowerCase().includes(q);
+        });
+    }
+
+    function renderList() {
+        const list = document.getElementById("messageList");
+        const filtered = filteredMessages();
+        list.innerHTML = "";
+        if (!filtered.length) {
+            list.innerHTML = '<div class="empty-state"><i class="fas fa-inbox"></i>No messages match</div>';
+            updateStats();
+            return;
+        }
+        filtered.forEach(function(msg, idx) {
+            const card = document.createElement("div");
+            card.className = "msg-card" + (msg.id === currentId ? " active" : "");
+            card.dataset.id = msg.id;
+            card.style.animationDelay = (idx * 0.04) + "s";
+            const letter = msg.sender.charAt(0).toUpperCase();
+            let pills = "";
+            if (msg.media) {
+                const ic = msg.media.type === "image" ? "fa-image" : "fa-microphone";
+                pills += '<span class="pill"><i class="fas ' + ic + '"></i> ' + msg.media.desc + '</span>';
+            }
+            if (msg.isMention) pills += '<span class="pill mention"><i class="fas fa-at"></i> mention</span>';
+            if (msg.business) pills += '<span class="pill promo"><i class="fas fa-store"></i> promo</span>';
+            card.innerHTML =
+                '<div class="msg-top">' +
+                    '<div class="avatar">' + letter + '</div>' +
+                    '<div class="sender-block">' +
+                        '<div class="sender-name">' + msg.sender + '</div>' +
+                        '<div class="group-tag">' + msg.group + '</div>' +
+                    '</div>' +
+                    '<span class="chip ' + msg.decision + '">' + msg.decision + '</span>' +
+                '</div>' +
+                '<div class="msg-body">' + msg.text + '</div>' +
+                (pills ? '<div class="msg-meta">' + pills + '</div>' : '');
+            card.addEventListener("click", function() {
+                currentId = msg.id;
+                updateDetail(currentId);
+                document.querySelectorAll(".msg-card").forEach(function(c) { c.classList.remove("active"); });
+                card.classList.add("active");
+                document.getElementById("explainBox").classList.remove("show");
+            });
+            list.appendChild(card);
+        });
+        updateStats();
+    }
+
+    function updateDetail(id) {
+        const msg = messages.find(function(m) { return m.id === id; });
+        if (!msg) return;
+        const trustPct = Math.round(msg.senderTrust * 100);
+        var risk = "low", riskCls = "low";
+        if (msg.scamScore > 0.5) { risk = "high"; riskCls = "high"; }
+        else if (msg.scamScore > 0.2) { risk = "medium"; riskCls = "medium"; }
+
+        var mediaStr = "None";
+        if (msg.media) mediaStr = '<i class="fas fa-' + (msg.media.type === "image" ? "image" : "microphone") + '"></i> ' + msg.media.desc;
+        else if (msg.voice) mediaStr = '<i class="fas fa-microphone"></i> voice note';
+
+        const el = document.getElementById("detailContent");
+        el.innerHTML =
+            '<div class="d-row"><span class="d-label"><i class="fas fa-user"></i> Sender</span><span class="d-value">' + msg.sender + ' <span class="tag">trust ' + trustPct + '%</span></span></div>' +
+            '<div class="d-row"><span class="d-label"><i class="fas fa-users"></i> Group</span><span class="d-value">' + msg.group + (msg.groupRole === "admin" ? ' <span class="tag">admin</span>' : "") + '</span></div>' +
+            '<div class="d-row"><span class="d-label"><i class="fas fa-comment"></i> Text</span><span class="d-value">“' + msg.text + '”</span></div>' +
+            '<div class="d-row"><span class="d-label"><i class="fas fa-paperclip"></i> Media</span><span class="d-value">' + mediaStr + '</span></div>' +
+            '<div class="d-row"><span class="d-label"><i class="fas fa-flag"></i> Risk</span><span class="d-value"><span class="risk ' + riskCls + '">' + risk + ' (' + Math.round(msg.scamScore*100) + '%)</span></span></div>' +
+            '<div class="d-row"><span class="d-label"><i class="fas fa-at"></i> Mention</span><span class="d-value">' + (msg.isMention ? '<span style="color:var(--notify)"><i class="fas fa-check"></i> yes</span>' : "No") + '</span></div>' +
+            '<div class="d-row"><span class="d-label"><i class="fas fa-chart-line"></i> Engagement</span><span class="d-value">' + Math.round(msg.userEngagement*100) + '%</span></div>' +
+            (csvRules.length ? '<div class="d-row"><span class="d-label"><i class="fas fa-file-csv"></i> CSV rules</span><span class="d-value"><span class="tag">' + csvRules.length + ' active</span></span></div>' : "");
+
+        const icons = { notify: "fa-bell", digest: "fa-clock", mute: "fa-volume-mute" };
+        const banner = document.getElementById("decisionBig");
+        banner.className = "decision-banner " + msg.decision + " pulse";
+        banner.innerHTML = '<i class="fas ' + (icons[msg.decision] || "fa-question") + '"></i> ' + msg.decision;
+        el.dataset.currentId = msg.id;
+    }
+
+    function rerouteAll() {
+        const icon = document.getElementById("rerouteIcon");
+        icon.style.animation = "spin 0.7s linear infinite";
+        setTimeout(function() {
+            applyRouting();
+            renderList();
+            updateDetail(currentId);
+            document.getElementById("explainBox").classList.remove("show");
+            icon.style.animation = "";
+            document.querySelectorAll(".chip").forEach(function(c) {
+                c.classList.add("flash");
+                setTimeout(function() { c.classList.remove("flash"); }, 450);
+            });
+            showToast("All messages re-routed");
+        }, 400);
+    }
+
+    function resetAll() {
+        messages = JSON.parse(JSON.stringify(baseMessages));
+        csvRules = [];
+        document.getElementById("csvStatus").textContent = "default";
+        activeFilter = "all";
+        searchQuery = "";
+        document.getElementById("searchInput").value = "";
+        document.querySelectorAll(".ftab").forEach(function(t) {
+            t.classList.toggle("active", t.dataset.filter === "all");
+        });
+        applyRouting();
+        renderList();
+        currentId = 1;
+        updateDetail(1);
+        document.getElementById("explainBox").classList.remove("show");
+        showToast("Reset to defaults");
+    }
+
+    function explainCurrent() {
+        const id = parseInt(document.getElementById("detailContent").dataset.currentId) || 1;
+        const msg = messages.find(function(m) { return m.id === id; });
+        if (!msg) return;
+        document.getElementById("explainText").textContent = "Decision: " + msg.decision.toUpperCase() + ". " + msg.reason + ".";
+        const box = document.getElementById("explainBox");
+        box.classList.remove("show");
+        void box.offsetWidth;
+        box.classList.add("show");
+    }
+
+    function spawnConfetti(x, y, n) {
+        n = n || 20;
+        const colors = ["#25D366","#059669","#eab308","#3b82f6","#f472b6","#a78bfa"];
+        for (var i = 0; i < n; i++) {
+            const el = document.createElement("div");
+            el.className = "confetti";
+            el.style.left = (x + (Math.random()-0.5)*90) + "px";
+            el.style.top = (y + (Math.random()-0.5)*20) + "px";
+            el.style.background = colors[Math.floor(Math.random()*colors.length)];
+            el.style.width = (5+Math.random()*6)+"px";
+            el.style.height = (5+Math.random()*6)+"px";
+            el.style.animationDuration = (0.8+Math.random()*0.5)+"s";
+            document.body.appendChild(el);
+            setTimeout(function(e) { return function() { e.remove(); }; }(el), 1400);
+        }
+    }
+
+    function exportCSV() {
+        const btn = document.getElementById("exportBtn");
+        if (btn.classList.contains("exporting")) return;
+        btn.classList.add("exporting");
+        btn.innerHTML = '<i class="fas fa-spinner" style="animation:spin 0.7s linear infinite"></i> Exporting…';
+
+        const overlay = document.getElementById("exportOverlay");
+        const iconWrap = document.getElementById("exportIconWrap");
+        const icon = document.getElementById("exportIcon");
+        const title = document.getElementById("exportTitle");
+        const subtitle = document.getElementById("exportSubtitle");
+        const bar = document.getElementById("exportBar");
+        const fnameEl = document.getElementById("exportFilename");
+
+        iconWrap.className = "export-icon spinning";
+        icon.className = "fas fa-spinner";
+        title.textContent = "Preparing CSV…";
+        subtitle.textContent = "Building routing decisions";
+        bar.style.width = "0%";
+        fnameEl.classList.remove("show");
+        overlay.classList.add("show");
+
+        setTimeout(function() {
+            bar.style.width = "55%";
+            title.textContent = "Packing full details…";
+            subtitle.textContent = messages.length + " messages · name, text, media, risk & more";
+        }, 250);
+        setTimeout(function() {
+            bar.style.width = "100%";
+            title.textContent = "Almost ready…";
+        }, 650);
+
+        setTimeout(function() {
+            const header = ["message_id","name","sender","group","group_role","text","decision","reason","media_type","media_desc","is_voice","is_mention","is_business","sender_trust","scam_score","user_engagement","risk_level"].join(",") + "\n";
+            const rows = messages.map(function(m) {
+                const reason = (m.reason||"").replace(/"/g,'""');
+                const text = (m.text||"").replace(/"/g,'""');
+                const mediaType = m.media ? (m.media.type||"") : (m.voice ? "voice" : "");
+                const mediaDesc = m.media ? (m.media.desc||"").replace(/"/g,'""') : "";
+                var risk = "low";
+                if (m.scamScore > 0.5) risk = "high";
+                else if (m.scamScore > 0.2) risk = "medium";
+                const name = (m.sender||"").split(/[\s(+]/)[0] || m.sender;
+                return [m.id,'"'+name+'"','"'+m.sender+'"','"'+m.group+'"',m.groupRole||"",'"'+text+'"',m.decision,'"'+reason+'"',mediaType,'"'+mediaDesc+'"',m.voice?"true":"false",m.isMention?"true":"false",m.business?"true":"false",m.senderTrust,m.scamScore,m.userEngagement,risk].join(",");
+            }).join("\n");
+
+            const fname = "whatsapp_router_output_" + new Date().toISOString().slice(0,10) + ".csv";
+            const blob = new Blob([header+rows], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url; a.download = fname;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            iconWrap.className = "export-icon done";
+            icon.className = "fas fa-check";
+            title.textContent = "Download complete!";
+            subtitle.textContent = messages.length + " rows exported successfully";
+            fnameEl.textContent = fname;
+            fnameEl.classList.add("show");
+
+            const rect = document.querySelector(".export-modal").getBoundingClientRect();
+            spawnConfetti(rect.left + rect.width/2, rect.top + 50, 22);
+
+            btn.classList.remove("exporting");
+            btn.classList.add("success");
+            btn.innerHTML = '<i class="fas fa-check"></i> Downloaded!';
+            showToast("CSV downloaded successfully", "fa-file-csv");
+        }, 1000);
+
+        setTimeout(function() { overlay.classList.remove("show"); }, 2700);
+        setTimeout(function() {
+            btn.classList.remove("success");
+            btn.innerHTML = '<i class="fas fa-download"></i> Export CSV';
+        }, 3300);
+    }
+
+    function parseCSV(text) {
+        const lines = text.split(/\r?\n/).filter(function(l) { return l.trim(); });
+        if (lines.length < 2) return [];
+        const headers = lines[0].split(",").map(function(h) { return h.trim().toLowerCase(); });
+        const rules = [];
+        for (var i = 1; i < lines.length; i++) {
+            const cols = lines[i].split(",").map(function(c) { return c.trim(); });
+            const rule = {};
+            headers.forEach(function(h, idx) {
+                if (h === "sender") rule.sender = cols[idx] || "";
+                else if (h === "group") rule.group = cols[idx] || "";
+                else if (h === "action") rule.action = (cols[idx] || "").toLowerCase();
+            });
+            if (rule.action && (rule.sender || rule.group) && ["notify","digest","mute"].includes(rule.action))
+                rules.push(rule);
+        }
+        return rules;
+    }
+
+    function loadCSV(file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const parsed = parseCSV(e.target.result);
+            if (!parsed.length) {
+                document.getElementById("csvStatus").textContent = "invalid";
+                showToast("No valid rules found", "fa-exclamation-triangle");
+                return;
+            }
+            csvRules = parsed;
+            document.getElementById("csvStatus").textContent = parsed.length + " rules";
+            applyRouting();
+            renderList();
+            updateDetail(currentId);
+            document.getElementById("explainBox").classList.remove("show");
+            showToast(parsed.length + " CSV rules applied");
+        };
+        reader.readAsText(file);
+    }
+
+    function init() {
+        applyRouting();
+        renderList();
+        updateDetail(1);
+
+        document.getElementById("rerouteBtn").addEventListener("click", rerouteAll);
+        document.getElementById("resetBtn").addEventListener("click", resetAll);
+        document.getElementById("explainBtn").addEventListener("click", explainCurrent);
+        document.getElementById("exportBtn").addEventListener("click", exportCSV);
+        document.getElementById("csvFile").addEventListener("change", function() {
+            if (this.files && this.files.length) loadCSV(this.files[0]);
+            this.value = "";
+        });
+        document.getElementById("searchInput").addEventListener("input", function() {
+            searchQuery = this.value.trim();
+            renderList();
+        });
+        document.getElementById("filterTabs").addEventListener("click", function(e) {
+            const tab = e.target.closest(".ftab");
+            if (!tab) return;
+            activeFilter = tab.dataset.filter;
+            document.querySelectorAll(".ftab").forEach(function(t) { t.classList.remove("active"); });
+            tab.classList.add("active");
+            renderList();
+        });
+    }
+
+    init();
+})();
+</script>
+</body>
+</html>
